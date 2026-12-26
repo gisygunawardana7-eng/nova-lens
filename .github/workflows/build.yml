@@ -1,0 +1,29 @@
+name: Build Nova Lens
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build the app
+        run: |
+          ZIP=$(git log --diff-filter=AM --name-only --pretty=format: -- '*.zip' | grep -m1 'zip$')
+          unzip -q "$ZIP" -d work
+          curl -sSfLo gradle.zip https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+          unzip -q gradle.zip
+          cd work/NovaLens
+          BUILD_NUMBER=${{ github.run_number }} ../../gradle-8.11.1/bin/gradle assembleDebug --no-daemon
+      - name: Publish the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp work/NovaLens/app/build/outputs/apk/debug/app-debug.apk NovaLens.apk
+          gh release create "build-${{ github.run_number }}" NovaLens.apk --title "Nova Lens build ${{ github.run_number }}" --notes "Download NovaLens.apk and open it to install." --latest
